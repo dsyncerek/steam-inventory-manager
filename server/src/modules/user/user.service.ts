@@ -1,43 +1,46 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { RolesEnum } from '../access-control/enums/roles.enum';
-import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entity/user.entity';
 
 @Injectable()
 export class UserService {
-  @InjectRepository(User)
-  private readonly userRepository: Repository<User>;
+  constructor(@InjectRepository(User) private readonly userRepository: Repository<User>) {}
 
-  async getAllUsers(): Promise<User[]> {
-    return await this.userRepository.find();
+  async findAll(): Promise<User[]> {
+    return await this.userRepository.find({ order: { createdAt: 'ASC' } });
   }
 
-  async getUser(steamId: string): Promise<User> {
-    return await this.userRepository.findOneOrFail({ steamId });
-  }
+  async findOne(steamId: string): Promise<User> {
+    const user = await this.findOneOrNull(steamId);
 
-  async createUser(data: CreateUserDto): Promise<User> {
-    await this.userRepository.insert({ ...data, roles: [RolesEnum.User] });
-    return await this.getUser(data.steamId);
-  }
-
-  async updateUser(steamId: string, data: UpdateUserDto): Promise<User> {
-    await this.userRepository.update({ steamId }, data);
-    return await this.getUser(steamId);
-  }
-
-  async upsertUser(data: CreateUserDto): Promise<User> {
-    try {
-      return await this.createUser(data);
-    } catch {
-      return await this.getUser(data.steamId);
+    if (!user) {
+      throw new NotFoundException(`User ${steamId} not found`);
     }
+
+    return user;
   }
 
-  async deleteUser(steamId: string): Promise<void> {
-    await this.userRepository.delete({ steamId });
+  async findOneOrNull(steamId: string): Promise<User | null> {
+    return await this.userRepository.findOneBy({ steamId });
+  }
+
+  async findOrCreate(steamId: string): Promise<User> {
+    await this.userRepository.upsert({ steamId }, { conflictPaths: ['steamId'], skipUpdateIfNoValuesChanged: true });
+    return await this.findOne(steamId);
+  }
+
+  async update(steamId: string, data: UpdateUserDto): Promise<User> {
+    const user = await this.findOne(steamId);
+    return await this.userRepository.save(this.userRepository.merge(user, data));
+  }
+
+  async remove(steamId: string): Promise<void> {
+    const { affected } = await this.userRepository.delete({ steamId });
+
+    if (!affected) {
+      throw new NotFoundException(`User ${steamId} not found`);
+    }
   }
 }

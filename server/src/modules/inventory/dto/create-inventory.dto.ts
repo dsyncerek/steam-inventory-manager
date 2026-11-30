@@ -1,19 +1,15 @@
-import { IsDefined, IsInt, IsNotEmpty, IsPositive, IsString, Matches } from 'class-validator';
+import { IsInt, IsPositive, Matches } from 'class-validator';
+import { STEAM_ID_PATTERN } from '../../../common/steam-id.pipe';
 
 export class CreateInventoryDto {
-  @IsString()
-  @IsNotEmpty()
-  @IsDefined()
-  @Matches(/^\d{17}$/)
+  @Matches(STEAM_ID_PATTERN, { message: 'botSteamId must be a 17-digit SteamID64' })
   botSteamId: string;
 
   @IsInt()
   @IsPositive()
-  @IsDefined()
   appId: number;
 
   @IsInt()
   @IsPositive()
-  @IsDefined()
   contextId: number;
 }

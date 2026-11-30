@@ -1,9 +1,0 @@
-<ng-container *ngIf="!loading">
-  <div fxLayout="column" fxLayoutGap="20px">
-    <app-bot-details *ngFor="let bot of bots; trackBy: trackByFn" [bot]="bot"></app-bot-details>
-  </div>
-</ng-container>
-
-<div *ngIf="loading" fxLayoutAlign="center center">
-  <mat-spinner></mat-spinner>
-</div>

@@ -1,23 +1,16 @@
 {
   "compilerOptions": {
-    "baseUrl": "./",
-    "outDir": "./dist",
-    "module": "commonjs",
-    "target": "es6",
+    "module": "nodenext",
+    "target": "es2024",
+    "rootDir": "src",
+    "outDir": "dist",
     "sourceMap": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "removeComments": true,
-    "declaration": false,
-    "incremental": true
+    "skipLibCheck": true,
+    "types": ["node"]
   },
-  "files": [
-    "src/main.ts"
-  ],
-  "include": [
-    "src/**/*.ts"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+  "include": ["src"]
 }

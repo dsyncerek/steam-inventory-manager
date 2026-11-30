@@ -1,0 +1,55 @@
+<div class="dashboard">
+  <aside class="sidebar">
+    <section class="panel profile">
+      <mat-icon class="avatar">account_circle</mat-icon>
+      <div>
+        <div class="muted label">Your SteamID</div>
+        <div class="steam-id">{{ auth.user()?.steamId }}</div>
+      </div>
+    </section>
+
+    @let summary = store.summary();
+    @if (summary.bots > 0) {
+      <section class="panel" aria-label="Summary">
+        <dl class="stats">
+          <div>
+            <dt class="muted">Bots</dt>
+            <dd>{{ summary.bots }}</dd>
+          </div>
+          <div>
+            <dt class="muted">Inventories</dt>
+            <dd>{{ summary.inventories }}</dd>
+          </div>
+          <div>
+            <dt class="muted">Items</dt>
+            <dd>{{ summary.items | number }}</dd>
+          </div>
+          <div>
+            <dt class="muted">Value</dt>
+            <dd class="worth">{{ summary.worth | currency: 'EUR' }}</dd>
+          </div>
+        </dl>
+        @if (summary.games.length > 0) {
+          <div class="games">
+            @for (appId of summary.games; track appId) {
+              @if (gameIconUrl(appId); as icon) {
+                <img [src]="icon" [alt]="gameName(appId)" [matTooltip]="gameName(appId)" width="24" height="24" />
+              } @else {
+                <span class="game-chip" [matTooltip]="gameName(appId)">{{ appId }}</span>
+              }
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <button matButton="filled" type="button" class="add-bot" (click)="addBot()">
+      <mat-icon>add</mat-icon>
+      Add bot
+    </button>
+  </aside>
+
+  <section class="content">
+    <router-outlet />
+  </section>
+</div>

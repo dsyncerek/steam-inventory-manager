@@ -1,45 +1,38 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { PermissionsAllowed } from '../access-control/decorators/permissions-allowed.decorator';
-import { PermissionsEnum } from '../access-control/enums/permissions.enum';
-import { CreateItemDto } from './dto/create-item.dto';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { PermissionsEnum } from '../access-control/permissions.enum';
+import { Auth } from '../auth/auth.decorators';
 import { UpdateItemDto } from './dto/update-item.dto';
 import { Item } from './entity/item.entity';
 import { ItemService } from './item.service';
 
 @Controller('items')
 @ApiTags('Items')
-@ApiBearerAuth()
 export class ItemController {
   constructor(private readonly itemService: ItemService) {}
 
   @Get()
-  @PermissionsAllowed(PermissionsEnum.ItemGetAll)
+  @Auth(PermissionsEnum.ItemGetAll)
   async getAllItems(): Promise<Item[]> {
-    return await this.itemService.getAllItems();
+    return await this.itemService.findAll();
   }
 
   @Get(':classId')
-  @PermissionsAllowed(PermissionsEnum.ItemGetAny)
+  @Auth(PermissionsEnum.ItemGetAny)
   async getItem(@Param('classId') classId: string): Promise<Item> {
-    return await this.itemService.getItem(classId);
-  }
-
-  @Post()
-  @PermissionsAllowed(PermissionsEnum.ItemCreateAny)
-  async createItem(@Body() body: CreateItemDto): Promise<Item> {
-    return await this.itemService.createItem(body);
+    return await this.itemService.findOne(classId);
   }
 
   @Patch(':classId')
-  @PermissionsAllowed(PermissionsEnum.ItemUpdateAny)
+  @Auth(PermissionsEnum.ItemUpdateAny)
   async updateItem(@Param('classId') classId: string, @Body() body: UpdateItemDto): Promise<Item> {
-    return await this.itemService.updateItem(classId, body);
+    return await this.itemService.update(classId, body);
   }
 
   @Delete(':classId')
-  @PermissionsAllowed(PermissionsEnum.ItemDeleteAny)
+  @HttpCode(204)
+  @Auth(PermissionsEnum.ItemDeleteAny)
   async deleteItem(@Param('classId') classId: string): Promise<void> {
-    await this.itemService.deleteItem(classId);
+    await this.itemService.remove(classId);
   }
 }

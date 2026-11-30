@@ -1,20 +1,26 @@
 import { Module } from '@nestjs/common';
-import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
-import { PassportModule } from '@nestjs/passport';
+import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { Env } from '../../config/env';
 import { UserModule } from '../user/user.module';
 import { AuthController } from './auth.controller';
+import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
-import { JwtStrategy } from './strategy/jwt.strategy';
-import { OpenidStrategy } from './strategy/openid.strategy';
-
-const jwtConfig: JwtModuleOptions = {
-  secret: process.env.JWT_SECRET,
-  signOptions: { expiresIn: +process.env.JWT_EXPIRES_IN },
-};
+import { SteamOpenIdService } from './steam-openid.service';
 
 @Module({
-  imports: [UserModule, PassportModule, JwtModule.register(jwtConfig)],
-  providers: [AuthService, OpenidStrategy, JwtStrategy],
+  imports: [
+    UserModule,
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        secret: config.get('JWT_SECRET', { infer: true }),
+        signOptions: { expiresIn: config.get('JWT_EXPIRES_IN', { infer: true }) },
+      }),
+    }),
+  ],
+  providers: [AuthService, SteamOpenIdService, { provide: APP_GUARD, useClass: AuthGuard }],
   controllers: [AuthController],
 })
 export class AuthModule {}

@@ -1,9 +1,8 @@
 {
-  "collection": "@nestjs/schematics",
+  "$schema": "https://json.schemastore.org/nest-cli",
   "sourceRoot": "src",
   "compilerOptions": {
-    "plugins": [
-      "@nestjs/swagger/plugin"
-    ]
+    "deleteOutDir": true,
+    "plugins": ["@nestjs/swagger"]
   }
 }

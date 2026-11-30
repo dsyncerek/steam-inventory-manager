@@ -1,91 +1,39 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Item } from './entity/item.entity';
+import { NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { makeItem } from '../../test/fixtures';
+import { createRepositoryMock, RepositoryMock } from '../../test/mocks';
 import { ItemService } from './item.service';
 
 describe('ItemService', () => {
-  let itemService: ItemService;
-  let itemRepository: Repository<Item>;
+  let repository: RepositoryMock;
+  let service: ItemService;
 
-  const ITEMS: Item[] = [new Item({ classId: '123' }), new Item({ classId: '456' }), new Item({ classId: '789' })];
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [ItemService, { provide: getRepositoryToken(Item), useClass: Repository }],
-    }).compile();
-
-    itemService = module.get<ItemService>(ItemService);
-    itemRepository = module.get<Repository<Item>>(getRepositoryToken(Item));
+  beforeEach(() => {
+    repository = createRepositoryMock();
+    service = new ItemService(repository as never);
   });
 
-  it('should be defined', () => {
-    expect(itemService).toBeDefined();
+  it('lists and finds items', async () => {
+    const item = makeItem();
+    repository.find.mockResolvedValue([item]);
+    repository.findOneBy.mockResolvedValueOnce(item).mockResolvedValueOnce(null);
+
+    await expect(service.findAll()).resolves.toEqual([item]);
+    await expect(service.findOne(item.classId)).resolves.toBe(item);
+    await expect(service.findOne('missing')).rejects.toThrow(NotFoundException);
   });
 
-  describe('getAllItems', () => {
-    it('should get all items', async () => {
-      jest.spyOn(itemRepository, 'find').mockResolvedValue(ITEMS);
+  it('updates the price', async () => {
+    repository.findOneBy.mockResolvedValue(makeItem());
+    repository.save.mockImplementation((item: unknown) => Promise.resolve(item));
 
-      const items = await itemService.getAllItems();
-
-      expect(items).toBe(ITEMS);
-      expect(itemRepository.find).toBeCalledTimes(1);
-      expect(itemRepository.find).toBeCalledWith();
-    });
+    await expect(service.update('1001', { price: 0.03 })).resolves.toMatchObject({ price: 0.03 });
   });
 
-  describe('getItem', () => {
-    it('should get item', async () => {
-      jest.spyOn(itemRepository, 'findOneOrFail').mockResolvedValue(ITEMS[0]);
+  it('removes an item or reports that it does not exist', async () => {
+    repository.delete.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 0 });
 
-      const classId = ITEMS[0].classId;
-      const item = await itemService.getItem(classId);
-
-      expect(item).toBe(ITEMS[0]);
-      expect(itemRepository.findOneOrFail).toBeCalledTimes(1);
-      expect(itemRepository.findOneOrFail).toBeCalledWith({ classId });
-    });
-  });
-
-  describe('createItem', () => {
-    it('should create item', async () => {
-      jest.spyOn(itemRepository, 'insert').mockResolvedValue(null);
-      jest.spyOn(itemRepository, 'findOneOrFail').mockResolvedValue(ITEMS[0]);
-
-      const item = await itemService.createItem(ITEMS[0]);
-
-      expect(item).toBe(ITEMS[0]);
-      expect(itemRepository.insert).toBeCalledTimes(1);
-      expect(itemRepository.insert).toBeCalledWith(ITEMS[0]);
-      expect(itemRepository.findOneOrFail).toBeCalledTimes(1);
-    });
-  });
-
-  describe('updateItem', () => {
-    it('should update item', async () => {
-      jest.spyOn(itemRepository, 'update').mockResolvedValue(null);
-      jest.spyOn(itemRepository, 'findOneOrFail').mockResolvedValue(ITEMS[0]);
-
-      const classId = ITEMS[0].classId;
-      const item = await itemService.updateItem(classId, ITEMS[0]);
-
-      expect(item).toBe(ITEMS[0]);
-      expect(itemRepository.update).toBeCalledTimes(1);
-      expect(itemRepository.update).toBeCalledWith({ classId }, ITEMS[0]);
-      expect(itemRepository.findOneOrFail).toBeCalledTimes(1);
-    });
-  });
-
-  describe('deleteItem', () => {
-    it('should delete item', async () => {
-      jest.spyOn(itemRepository, 'delete').mockResolvedValue(null);
-
-      const classId = ITEMS[0].classId;
-      await itemService.deleteItem(classId);
-
-      expect(itemRepository.delete).toBeCalledTimes(1);
-      expect(itemRepository.delete).toBeCalledWith({ classId });
-    });
+    await expect(service.remove('1001')).resolves.toBeUndefined();
+    await expect(service.remove('1001')).rejects.toThrow(NotFoundException);
   });
 });

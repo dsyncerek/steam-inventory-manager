@@ -1,104 +1,74 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { BOT_ID, makeBot, USER_ID } from '../../test/fixtures';
+import { createRepositoryMock, RepositoryMock } from '../../test/mocks';
 import { BotService } from './bot.service';
-import { Bot } from './entity/bot.entity';
 
 describe('BotService', () => {
-  let botService: BotService;
-  let botRepository: Repository<Bot>;
+  let repository: RepositoryMock;
+  let service: BotService;
 
-  const BOTS: Bot[] = [new Bot({ steamId: '123' }), new Bot({ steamId: '456' }), new Bot({ steamId: '789' })];
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [BotService, { provide: getRepositoryToken(Bot), useClass: Repository }],
-    }).compile();
-
-    botService = module.get<BotService>(BotService);
-    botRepository = module.get<Repository<Bot>>(getRepositoryToken(Bot));
+  beforeEach(() => {
+    repository = createRepositoryMock();
+    service = new BotService(repository as never);
   });
 
-  it('should be defined', () => {
-    expect(botService).toBeDefined();
+  it('lists all bots and bots of a user with inventories', async () => {
+    repository.find.mockResolvedValue([makeBot()]);
+
+    await service.findAll();
+    await service.findByOwner(USER_ID);
+
+    expect(repository.find).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ relations: expect.anything() as object }),
+    );
+    expect(repository.find).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: { ownerSteamId: USER_ID } }));
   });
 
-  describe('getAllBots', () => {
-    it('should get all bots', async () => {
-      jest.spyOn(botRepository, 'find').mockResolvedValue(BOTS);
+  it('loads inventories only when asked', async () => {
+    repository.findOne.mockResolvedValue(makeBot());
 
-      const bots = await botService.getAllBots();
+    await service.findOne(BOT_ID);
+    await service.findOne(BOT_ID, { withInventories: true });
 
-      expect(bots).toBe(BOTS);
-      expect(botRepository.find).toBeCalledTimes(1);
-      expect(botRepository.find).toBeCalledWith();
+    expect(repository.findOne).toHaveBeenNthCalledWith(1, { where: { steamId: BOT_ID }, relations: {} });
+    expect(repository.findOne).toHaveBeenNthCalledWith(2, {
+      where: { steamId: BOT_ID },
+      relations: { inventories: { items: { item: true } } },
     });
   });
 
-  describe('getUserBots', () => {
-    it('should get user bots', async () => {
-      jest.spyOn(botRepository, 'find').mockResolvedValue(BOTS);
+  it('throws NotFoundException for a missing bot', async () => {
+    repository.findOne.mockResolvedValue(null);
 
-      const ownerSteamId = '000';
-      const bots = await botService.getUserBots(ownerSteamId);
-
-      expect(bots).toBe(BOTS);
-      expect(botRepository.find).toBeCalledTimes(1);
-      expect(botRepository.find).toBeCalledWith({ owner: { steamId: ownerSteamId } });
-    });
+    await expect(service.findOne(BOT_ID)).rejects.toThrow(NotFoundException);
   });
 
-  describe('getBot', () => {
-    it('should get bot', async () => {
-      jest.spyOn(botRepository, 'findOneOrFail').mockResolvedValue(BOTS[0]);
+  it('creates a bot', async () => {
+    const bot = makeBot();
+    repository.existsBy.mockResolvedValue(false);
+    repository.findOne.mockResolvedValue(bot);
 
-      const steamId = BOTS[0].steamId;
-      const bot = await botService.getBot(steamId);
-
-      expect(bot).toBe(BOTS[0]);
-      expect(botRepository.findOneOrFail).toBeCalledTimes(1);
-      expect(botRepository.findOneOrFail).toBeCalledWith({ steamId });
-    });
+    await expect(service.create({ steamId: BOT_ID, ownerSteamId: USER_ID })).resolves.toBe(bot);
+    expect(repository.insert).toHaveBeenCalledWith({ steamId: BOT_ID, ownerSteamId: USER_ID });
   });
 
-  describe('createBot', () => {
-    it('should create bot', async () => {
-      jest.spyOn(botRepository, 'insert').mockResolvedValue(null);
-      jest.spyOn(botRepository, 'findOneOrFail').mockResolvedValue(BOTS[0]);
+  it('rejects a bot that is already registered', async () => {
+    repository.existsBy.mockResolvedValue(true);
 
-      const bot = await botService.createBot(BOTS[0]);
-
-      expect(bot).toBe(BOTS[0]);
-      expect(botRepository.insert).toBeCalledTimes(1);
-      expect(botRepository.insert).toBeCalledWith(BOTS[0]);
-      expect(botRepository.findOneOrFail).toBeCalledTimes(1);
-    });
+    await expect(service.create({ steamId: BOT_ID, ownerSteamId: USER_ID })).rejects.toThrow(ConflictException);
+    expect(repository.insert).not.toHaveBeenCalled();
   });
 
-  describe('updateBot', () => {
-    it('should update bot', async () => {
-      jest.spyOn(botRepository, 'update').mockResolvedValue(null);
-      jest.spyOn(botRepository, 'findOneOrFail').mockResolvedValue(BOTS[0]);
+  it('updates and removes a bot', async () => {
+    const bot = makeBot();
+    repository.findOne.mockResolvedValue(bot);
 
-      const steamId = BOTS[0].steamId;
-      const bot = await botService.updateBot(steamId, BOTS[0]);
+    await service.update(bot, { name: 'Renamed' });
+    await service.remove(BOT_ID);
 
-      expect(bot).toBe(BOTS[0]);
-      expect(botRepository.update).toBeCalledTimes(1);
-      expect(botRepository.update).toBeCalledWith({ steamId }, BOTS[0]);
-      expect(botRepository.findOneOrFail).toBeCalledTimes(1);
-    });
-  });
-
-  describe('deleteBot', () => {
-    it('should delete bot', async () => {
-      jest.spyOn(botRepository, 'delete').mockResolvedValue(null);
-
-      const steamId = BOTS[0].steamId;
-      await botService.deleteBot(steamId);
-
-      expect(botRepository.delete).toBeCalledTimes(1);
-      expect(botRepository.delete).toBeCalledWith({ steamId });
-    });
+    expect(repository.update).toHaveBeenCalledWith({ steamId: BOT_ID }, { name: 'Renamed' });
+    expect(repository.delete).toHaveBeenCalledWith({ steamId: BOT_ID });
   });
 });

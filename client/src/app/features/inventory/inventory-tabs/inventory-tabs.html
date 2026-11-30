@@ -1,0 +1,29 @@
+<div class="header">
+  <h3>Inventories</h3>
+  <button matButton type="button" (click)="addInventory()">
+    <mat-icon>add</mat-icon>
+    Add inventory
+  </button>
+</div>
+@if (bot().inventories.length > 0) {
+  <mat-tab-group mat-stretch-tabs="false" mat-align-tabs="start" animationDuration="150ms" dynamicHeight>
+    @for (inventory of bot().inventories; track inventory.id) {
+      <mat-tab>
+        <ng-template mat-tab-label>
+          <span class="tab-label">
+            @if (gameIconUrl(inventory.appId); as icon) {
+              <img [src]="icon" alt="" width="18" height="18" />
+            }
+            {{ gameName(inventory.appId) }}
+            <span class="muted">· {{ inventory.contextId }}</span>
+          </span>
+        </ng-template>
+        <ng-template matTabContent>
+          <app-inventory-panel [summary]="inventory" />
+        </ng-template>
+      </mat-tab>
+    }
+  </mat-tab-group>
+} @else {
+  <p class="muted empty">No inventories yet. Import one from Steam to see its items and value.</p>
+}

@@ -1,92 +1,56 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { RolesEnum } from '../access-control/enums/roles.enum';
-import { User } from './entity/user.entity';
+import { NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { makeUser, USER_ID } from '../../test/fixtures';
+import { createRepositoryMock, RepositoryMock } from '../../test/mocks';
+import { RolesEnum } from '../access-control/roles.enum';
 import { UserService } from './user.service';
 
 describe('UserService', () => {
-  let userService: UserService;
-  let userRepository: Repository<User>;
+  let repository: RepositoryMock;
+  let service: UserService;
 
-  const USERS: User[] = [new User({ steamId: '123' }), new User({ steamId: '456' }), new User({ steamId: '789' })];
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [UserService, { provide: getRepositoryToken(User), useClass: Repository }],
-    }).compile();
-
-    userService = module.get<UserService>(UserService);
-    userRepository = module.get<Repository<User>>(getRepositoryToken(User));
+  beforeEach(() => {
+    repository = createRepositoryMock();
+    service = new UserService(repository as never);
   });
 
-  it('should be defined', () => {
-    expect(userService).toBeDefined();
+  it('lists users', async () => {
+    repository.find.mockResolvedValue([makeUser()]);
+
+    await expect(service.findAll()).resolves.toHaveLength(1);
   });
 
-  describe('getAllUsers', () => {
-    it('should get all users', async () => {
-      jest.spyOn(userRepository, 'find').mockResolvedValue(USERS);
+  it('creates a user only if it does not exist yet', async () => {
+    const user = makeUser();
+    repository.findOneBy.mockResolvedValue(user);
 
-      const users = await userService.getAllUsers();
+    await expect(service.findOrCreate(USER_ID)).resolves.toBe(user);
+    expect(repository.upsert).toHaveBeenCalledWith(
+      { steamId: USER_ID },
+      { conflictPaths: ['steamId'], skipUpdateIfNoValuesChanged: true },
+    );
+  });
 
-      expect(users).toBe(USERS);
-      expect(userRepository.find).toBeCalledTimes(1);
-      expect(userRepository.find).toBeCalledWith();
+  it('throws NotFoundException for a missing user', async () => {
+    repository.findOneBy.mockResolvedValue(null);
+
+    await expect(service.findOne(USER_ID)).rejects.toThrow(NotFoundException);
+    await expect(service.findOneOrNull(USER_ID)).resolves.toBeNull();
+  });
+
+  it('updates roles', async () => {
+    repository.findOneBy.mockResolvedValue(makeUser());
+    repository.save.mockImplementation((user: unknown) => Promise.resolve(user));
+
+    await expect(service.update(USER_ID, { roles: [RolesEnum.Admin] })).resolves.toMatchObject({
+      roles: [RolesEnum.Admin],
     });
   });
 
-  describe('getUser', () => {
-    it('should get user', async () => {
-      jest.spyOn(userRepository, 'findOneOrFail').mockResolvedValue(USERS[0]);
+  it('removes a user or reports that it does not exist', async () => {
+    repository.delete.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 0 });
 
-      const steamId = USERS[0].steamId;
-      const user = await userService.getUser(steamId);
-
-      expect(user).toBe(USERS[0]);
-      expect(userRepository.findOneOrFail).toBeCalledTimes(1);
-      expect(userRepository.findOneOrFail).toBeCalledWith({ steamId });
-    });
-  });
-
-  describe('createUser', () => {
-    it('should create user', async () => {
-      jest.spyOn(userRepository, 'insert').mockResolvedValue(null);
-      jest.spyOn(userRepository, 'findOneOrFail').mockResolvedValue(USERS[0]);
-
-      const user = await userService.createUser(USERS[0]);
-
-      expect(user).toBe(USERS[0]);
-      expect(userRepository.insert).toBeCalledTimes(1);
-      expect(userRepository.insert).toBeCalledWith({ ...USERS[0], roles: [RolesEnum.User] });
-      expect(userRepository.findOneOrFail).toBeCalledTimes(1);
-    });
-  });
-
-  describe('updateUser', () => {
-    it('should update user', async () => {
-      jest.spyOn(userRepository, 'update').mockResolvedValue(null);
-      jest.spyOn(userRepository, 'findOneOrFail').mockResolvedValue(USERS[0]);
-
-      const steamId = USERS[0].steamId;
-      const user = await userService.updateUser(steamId, USERS[0]);
-
-      expect(user).toBe(USERS[0]);
-      expect(userRepository.update).toBeCalledTimes(1);
-      expect(userRepository.update).toBeCalledWith({ steamId }, USERS[0]);
-      expect(userRepository.findOneOrFail).toBeCalledTimes(1);
-    });
-  });
-
-  describe('deleteUser', () => {
-    it('should delete user', async () => {
-      jest.spyOn(userRepository, 'delete').mockResolvedValue(null);
-
-      const steamId = USERS[0].steamId;
-      await userService.deleteUser(steamId);
-
-      expect(userRepository.delete).toBeCalledTimes(1);
-      expect(userRepository.delete).toBeCalledWith({ steamId });
-    });
+    await expect(service.remove(USER_ID)).resolves.toBeUndefined();
+    await expect(service.remove(USER_ID)).rejects.toThrow(NotFoundException);
   });
 });

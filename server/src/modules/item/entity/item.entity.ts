@@ -6,22 +6,17 @@ export class Item {
   classId: string;
 
   @Column()
-  // todo: @Index({ unique: true })
   name: string;
 
   @Column()
   appId: number;
 
   @Column()
-  contextId: number;
-
-  @Column()
   icon: string;
 
-  @Column({ default: 0, type: 'float' })
-  price: number;
+  @Column({ type: 'varchar', length: 6, nullable: true })
+  color: string | null;
 
-  constructor(partial: Partial<Item> = {}) {
-    Object.assign(this, partial);
-  }
+  @Column({ type: 'double precision', nullable: true })
+  price: number | null;
 }

@@ -1,0 +1,43 @@
+<mat-toolbar class="toolbar">
+  <a class="brand" routerLink="/">
+    <img src="favicon.png" alt="" width="28" height="28" />
+    <span class="brand-name">Steam Inventory Manager</span>
+  </a>
+
+  <span class="spacer"></span>
+
+  <button
+    matIconButton
+    type="button"
+    (click)="theme.cycle()"
+    [matTooltip]="themeLabel()"
+    [attr.aria-label]="themeLabel()"
+  >
+    <mat-icon>{{ themeIcon() }}</mat-icon>
+  </button>
+
+  @if (auth.user(); as user) {
+    <a matButton routerLink="/bots" class="nav-link">Dashboard</a>
+    <button matIconButton type="button" [matMenuTriggerFor]="userMenu" aria-label="Account menu">
+      <mat-icon>account_circle</mat-icon>
+    </button>
+    <mat-menu #userMenu="matMenu" xPosition="before">
+      <div class="menu-header">
+        <span class="muted">Signed in as</span>
+        <span>{{ user.steamId }}</span>
+      </div>
+      <a mat-menu-item routerLink="/bots">
+        <mat-icon>dashboard</mat-icon>
+        <span>Dashboard</span>
+      </a>
+      <button mat-menu-item type="button" (click)="auth.logout()">
+        <mat-icon>logout</mat-icon>
+        <span>Sign out</span>
+      </button>
+    </mat-menu>
+  }
+</mat-toolbar>
+
+<main class="container">
+  <router-outlet />
+</main>

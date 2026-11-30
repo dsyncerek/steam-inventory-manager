@@ -1,24 +1,55 @@
 {
   "name": "steam-inventory-manager",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ],
   "scripts": {
-    "start": "npm run start:prod",
-    "start:dev": "concurrently -n server,client \"npm --prefix server run start:dev\" \"npm --prefix client run start\"",
-    "start:prod": "npm --prefix server run start:prod",
-    "build": "npm --prefix server run build && npm --prefix client run build",
-    "test": "npm --prefix server run test && npm --prefix client run test",
-    "format": "npm --prefix server run format && npm --prefix client run format",
-    "lint": "npm --prefix server run lint && npm --prefix client run lint",
-    "postinstall": "npm --prefix server ci && npm --prefix client ci",
-    "precommit": "npm --prefix server run precommit && npm --prefix client run precommit"
+    "dev": "concurrently -k -n server,client -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client && npm run build -w server",
+    "start": "npm run start -w server",
+    "test": "npm run test -w server && npm run test -w client",
+    "test:cov": "npm run test:cov -w server && npm run test:cov -w client",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,mjs,js}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{html,scss,json,md,yml,yaml}": "prettier --write"
   },
   "devDependencies": {
-    "concurrently": "^6.2.1",
-    "husky": "^4.3.8"
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "^22.8.0",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.74.0"
   },
-  "cacheDirectories": [
-    "node_modules",
-    "client/node_modules",
-    "server/node_modules"
-  ]
+  "allowScripts": {
+    "esbuild": true,
+    "@swc/core": true,
+    "@scarf/scarf": false,
+    "@parcel/watcher": false,
+    "lmdb": false,
+    "msgpackr-extract": false
+  }
 }

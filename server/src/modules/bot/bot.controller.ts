@@ -1,51 +1,78 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { PermissionsAllowed } from '../access-control/decorators/permissions-allowed.decorator';
-import { PermissionsEnum } from '../access-control/enums/permissions.enum';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { SteamIdParam } from '../../common/steam-id.pipe';
+import { assertCanAccess } from '../access-control/access-control';
+import { PermissionsEnum } from '../access-control/permissions.enum';
+import { Auth, CurrentUser } from '../auth/auth.decorators';
+import { User } from '../user/entity/user.entity';
 import { BotService } from './bot.service';
+import { BotDto, toBotDto } from './dto/bot.dto';
 import { CreateBotDto } from './dto/create-bot.dto';
 import { UpdateBotDto } from './dto/update-bot.dto';
 import { Bot } from './entity/bot.entity';
 
 @Controller('bots')
 @ApiTags('Bots')
-@ApiBearerAuth()
 export class BotController {
   constructor(private readonly botService: BotService) {}
 
   @Get()
-  @PermissionsAllowed(PermissionsEnum.BotGetAll)
-  async getAllBots(): Promise<Bot[]> {
-    return await this.botService.getAllBots();
+  @Auth(PermissionsEnum.BotGetAll)
+  async getAllBots(): Promise<BotDto[]> {
+    const bots = await this.botService.findAll();
+    return bots.map(toBotDto);
   }
 
   @Get('of-user/:steamId')
-  @PermissionsAllowed(PermissionsEnum.BotGetAllByUserAny, PermissionsEnum.BotGetAllByUserOwn)
-  async getUserBots(@Param('steamId') steamId: string): Promise<Bot[]> {
-    return await this.botService.getUserBots(steamId);
+  @Auth(PermissionsEnum.BotGetAllByUserAny, PermissionsEnum.BotGetAllByUserOwn)
+  async getUserBots(@CurrentUser() user: User, @SteamIdParam() steamId: string): Promise<BotDto[]> {
+    assertCanAccess(user, steamId, PermissionsEnum.BotGetAllByUserAny);
+    const bots = await this.botService.findByOwner(steamId);
+    return bots.map(toBotDto);
   }
 
   @Get(':steamId')
-  @PermissionsAllowed(PermissionsEnum.BotGetAny, PermissionsEnum.BotGetOwn)
-  async getBot(@Param('steamId') steamId: string): Promise<Bot> {
-    return await this.botService.getBot(steamId);
+  @Auth(PermissionsEnum.BotGetAny, PermissionsEnum.BotGetOwn)
+  async getBot(@CurrentUser() user: User, @SteamIdParam() steamId: string): Promise<BotDto> {
+    const bot = await this.findAccessible(user, steamId, PermissionsEnum.BotGetAny, true);
+    return toBotDto(bot);
   }
 
   @Post()
-  @PermissionsAllowed(PermissionsEnum.BotCreateAny, PermissionsEnum.BotCreateOwn)
-  async createBot(@Body() body: CreateBotDto): Promise<Bot> {
-    return await this.botService.createBot(body);
+  @Auth(PermissionsEnum.BotCreateAny, PermissionsEnum.BotCreateOwn)
+  async createBot(@CurrentUser() user: User, @Body() body: CreateBotDto): Promise<BotDto> {
+    const ownerSteamId = body.ownerSteamId ?? user.steamId;
+    assertCanAccess(user, ownerSteamId, PermissionsEnum.BotCreateAny);
+    return toBotDto(await this.botService.create({ ...body, ownerSteamId }));
   }
 
   @Patch(':steamId')
-  @PermissionsAllowed(PermissionsEnum.BotUpdateAny, PermissionsEnum.BotUpdateOwn)
-  async updateBot(@Param('steamId') steamId: string, @Body() body: UpdateBotDto): Promise<Bot> {
-    return await this.botService.updateBot(steamId, body);
+  @Auth(PermissionsEnum.BotUpdateAny, PermissionsEnum.BotUpdateOwn)
+  async updateBot(
+    @CurrentUser() user: User,
+    @SteamIdParam() steamId: string,
+    @Body() body: UpdateBotDto,
+  ): Promise<BotDto> {
+    const bot = await this.findAccessible(user, steamId, PermissionsEnum.BotUpdateAny);
+    return toBotDto(await this.botService.update(bot, body));
   }
 
   @Delete(':steamId')
-  @PermissionsAllowed(PermissionsEnum.BotDeleteAny, PermissionsEnum.BotDeleteOwn)
-  async deleteBot(@Param('steamId') steamId: string): Promise<void> {
-    await this.botService.deleteBot(steamId);
+  @HttpCode(204)
+  @Auth(PermissionsEnum.BotDeleteAny, PermissionsEnum.BotDeleteOwn)
+  async deleteBot(@CurrentUser() user: User, @SteamIdParam() steamId: string): Promise<void> {
+    await this.findAccessible(user, steamId, PermissionsEnum.BotDeleteAny);
+    await this.botService.remove(steamId);
+  }
+
+  private async findAccessible(
+    user: User,
+    steamId: string,
+    anyPermission: PermissionsEnum,
+    withInventories = false,
+  ): Promise<Bot> {
+    const bot = await this.botService.findOne(steamId, { withInventories });
+    assertCanAccess(user, bot.ownerSteamId, anyPermission);
+    return bot;
   }
 }

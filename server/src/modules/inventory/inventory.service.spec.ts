@@ -1,126 +1,141 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { SteamService } from '../steam/steam.service';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BOT_ID, INVENTORY_ID, makeInventory } from '../../test/fixtures';
+import { createDataSourceMock, createRepositoryMock, RepositoryMock } from '../../test/mocks';
+import { Item } from '../item/entity/item.entity';
+import { ItemPricesService } from '../item/item-prices.service';
+import { SteamApiService } from '../steam/steam-api.service';
+import { SteamInventoryItem } from '../steam/steam-inventory';
+import { InventoryItem } from './entity/inventory-item.entity';
 import { Inventory } from './entity/inventory.entity';
 import { InventoryService } from './inventory.service';
 
+const STEAM_ITEMS: SteamInventoryItem[] = [
+  { classId: '1', name: 'Priced', icon: 'a', color: 'ffffff', quantity: 2 },
+  { classId: '2', name: 'Unpriced', icon: 'b', color: null, quantity: 1 },
+];
+
 describe('InventoryService', () => {
-  let inventoryService: InventoryService;
-  let inventoryRepository: Repository<Inventory>;
-  let steamService: SteamService;
+  let repository: RepositoryMock;
+  let dataSource: ReturnType<typeof createDataSourceMock>;
+  let steamApi: { getInventory: ReturnType<typeof vi.fn> };
+  let service: InventoryService;
 
-  const INVENTORIES: Inventory[] = [
-    new Inventory({ id: '123' }),
-    new Inventory({ id: '456' }),
-    new Inventory({ id: '789' }),
-  ];
+  beforeEach(() => {
+    repository = createRepositoryMock();
+    dataSource = createDataSourceMock();
+    steamApi = { getInventory: vi.fn().mockResolvedValue(STEAM_ITEMS) };
+    const prices = { priceFor: vi.fn((_appId: number, name: string) => (name === 'Priced' ? 1.5 : undefined)) };
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        InventoryService,
-        { provide: getRepositoryToken(Inventory), useClass: Repository },
-        { provide: SteamService, useValue: { getInventoryBySteamId: jest.fn() } },
-      ],
-    }).compile();
-
-    inventoryService = module.get<InventoryService>(InventoryService);
-    inventoryRepository = module.get<Repository<Inventory>>(getRepositoryToken(Inventory));
-    steamService = module.get<SteamService>(SteamService);
+    service = new InventoryService(
+      repository as never,
+      dataSource as never,
+      steamApi as unknown as SteamApiService,
+      prices as unknown as ItemPricesService,
+    );
   });
 
-  it('should be defined', () => {
-    expect(inventoryService).toBeDefined();
+  it('finds inventories of a bot with their items', async () => {
+    repository.find.mockResolvedValue([makeInventory()]);
+
+    await service.findByBot(BOT_ID);
+
+    expect(repository.find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { botSteamId: BOT_ID }, relations: { items: { item: true } } }),
+    );
   });
 
-  describe('getUserInventories', () => {
-    it('should get user inventories', async () => {
-      jest.spyOn(inventoryRepository, 'find').mockResolvedValue(INVENTORIES);
+  it('finds inventories of all bots of a user', async () => {
+    repository.find.mockResolvedValue([]);
 
-      const userSteamId = '000';
-      const inventories = await inventoryService.getUserInventories(userSteamId);
+    await service.findByOwner('76561198000000001');
 
-      expect(inventories).toBe(INVENTORIES);
-      expect(inventoryRepository.find).toBeCalledTimes(1);
-      expect(inventoryRepository.find).toBeCalledWith({ bot: { owner: { steamId: userSteamId } } });
+    expect(repository.find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { bot: { ownerSteamId: '76561198000000001' } } }),
+    );
+  });
+
+  it('throws NotFoundException for a missing inventory', async () => {
+    repository.findOne.mockResolvedValue(null);
+
+    await expect(service.findOne(INVENTORY_ID)).rejects.toThrow(NotFoundException);
+  });
+
+  describe('create', () => {
+    const data = { botSteamId: BOT_ID, appId: 730, contextId: 2 };
+
+    it('rejects an inventory that is already added', async () => {
+      repository.existsBy.mockResolvedValue(true);
+
+      await expect(service.create(data)).rejects.toThrow(ConflictException);
+      expect(steamApi.getInventory).not.toHaveBeenCalled();
+    });
+
+    it('fetches the Steam inventory and saves it in a transaction', async () => {
+      const created = makeInventory();
+      repository.existsBy.mockResolvedValue(false);
+      repository.findOne.mockResolvedValue(created);
+      dataSource.manager.save.mockResolvedValue({ id: INVENTORY_ID, appId: 730 });
+
+      await expect(service.create(data)).resolves.toBe(created);
+
+      expect(steamApi.getInventory).toHaveBeenCalledWith(BOT_ID, 730, 2);
+      expect(dataSource.manager.save).toHaveBeenCalledWith(Inventory, expect.objectContaining(data));
+      expect(dataSource.manager.insert).toHaveBeenCalledWith(InventoryItem, [
+        { inventoryId: INVENTORY_ID, itemClassId: '1', quantity: 2 },
+        { inventoryId: INVENTORY_ID, itemClassId: '2', quantity: 1 },
+      ]);
+    });
+
+    it('never overwrites known prices with unknown ones', async () => {
+      repository.existsBy.mockResolvedValue(false);
+      repository.findOne.mockResolvedValue(makeInventory());
+      dataSource.manager.save.mockResolvedValue({ id: INVENTORY_ID, appId: 730 });
+
+      await service.create(data);
+
+      expect(dataSource.manager.upsert).toHaveBeenCalledTimes(2);
+      expect(dataSource.manager.upsert).toHaveBeenNthCalledWith(
+        1,
+        Item,
+        [{ classId: '1', name: 'Priced', appId: 730, icon: 'a', color: 'ffffff', price: 1.5 }],
+        ['classId'],
+      );
+      expect(dataSource.manager.upsert).toHaveBeenNthCalledWith(
+        2,
+        Item,
+        [{ classId: '2', name: 'Unpriced', appId: 730, icon: 'b', color: null }],
+        ['classId'],
+      );
     });
   });
 
-  describe('getBotInventories', () => {
-    it('should get bot inventories', async () => {
-      jest.spyOn(inventoryRepository, 'find').mockResolvedValue(INVENTORIES);
+  it('refresh replaces items in a transaction and bumps refreshedAt', async () => {
+    const inventory = makeInventory();
+    repository.findOne.mockResolvedValue(inventory);
 
-      const botSteamId = '000';
-      const inventories = await inventoryService.getBotInventories(botSteamId);
+    await service.refresh(inventory);
 
-      expect(inventories).toBe(INVENTORIES);
-      expect(inventoryRepository.find).toBeCalledTimes(1);
-      expect(inventoryRepository.find).toBeCalledWith({ bot: { steamId: botSteamId } });
-    });
+    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(dataSource.manager.delete).toHaveBeenCalledWith(InventoryItem, { inventoryId: INVENTORY_ID });
+    expect(dataSource.manager.update).toHaveBeenCalledWith(
+      Inventory,
+      { id: INVENTORY_ID },
+      { refreshedAt: expect.any(Date) as Date },
+    );
+    expect(dataSource.manager.insert).toHaveBeenCalledWith(InventoryItem, expect.any(Array));
   });
 
-  describe('getInventory', () => {
-    it('should get inventory', async () => {
-      jest.spyOn(inventoryRepository, 'findOneOrFail').mockResolvedValue(INVENTORIES[0]);
+  it('does not touch the database when Steam fails during refresh', async () => {
+    steamApi.getInventory.mockRejectedValue(new Error('Steam is down'));
 
-      const id = INVENTORIES[0].id;
-      const bot = await inventoryService.getInventory(id);
-
-      expect(bot).toBe(INVENTORIES[0]);
-      expect(inventoryRepository.findOneOrFail).toBeCalledTimes(1);
-      expect(inventoryRepository.findOneOrFail).toBeCalledWith({ id });
-    });
+    await expect(service.refresh(makeInventory())).rejects.toThrow('Steam is down');
+    expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
-  describe('createInventory', () => {
-    it('should create inventory', async () => {
-      jest.spyOn(steamService, 'getInventoryBySteamId').mockResolvedValue(INVENTORIES[0]);
-      jest.spyOn(inventoryRepository, 'save').mockResolvedValue(null);
-      jest.spyOn(inventoryRepository, 'findOneOrFail').mockResolvedValue(INVENTORIES[0]);
+  it('removes an inventory', async () => {
+    await service.remove(INVENTORY_ID);
 
-      const { botSteamId, appId, contextId } = INVENTORIES[0];
-      const inventory = await inventoryService.createInventory(INVENTORIES[0]);
-
-      expect(inventory).toBe(INVENTORIES[0]);
-      expect(steamService.getInventoryBySteamId).toBeCalledTimes(1);
-      expect(steamService.getInventoryBySteamId).toBeCalledWith(botSteamId, appId, contextId);
-      expect(inventoryRepository.save).toBeCalledTimes(1);
-      expect(inventoryRepository.save).toBeCalledWith(INVENTORIES[0]);
-      expect(inventoryRepository.findOneOrFail).toBeCalledTimes(1);
-    });
-  });
-
-  describe('refreshInventory', () => {
-    it('should refresh inventory', async () => {
-      jest.spyOn(steamService, 'getInventoryBySteamId').mockResolvedValue(INVENTORIES[1]);
-      jest.spyOn(inventoryRepository, 'delete').mockResolvedValue(null);
-      jest.spyOn(inventoryRepository, 'save').mockResolvedValue(null);
-      jest.spyOn(inventoryRepository, 'findOneOrFail').mockResolvedValue(INVENTORIES[1]);
-
-      const { id, botSteamId, appId, contextId } = INVENTORIES[1];
-      const inventory = await inventoryService.refreshInventory(id);
-
-      expect(inventory).toBe(INVENTORIES[1]);
-      expect(steamService.getInventoryBySteamId).toBeCalledTimes(1);
-      expect(steamService.getInventoryBySteamId).toBeCalledWith(botSteamId, appId, contextId);
-      expect(inventoryRepository.delete).toBeCalledTimes(1);
-      expect(inventoryRepository.delete).toBeCalledWith({ id });
-      expect(inventoryRepository.save).toBeCalledTimes(1);
-      expect(inventoryRepository.save).toBeCalledWith(INVENTORIES[1]);
-      expect(inventoryRepository.findOneOrFail).toBeCalledTimes(2);
-    });
-  });
-
-  describe('deleteInventory', () => {
-    it('should delete inventory', async () => {
-      jest.spyOn(inventoryRepository, 'delete').mockResolvedValue(null);
-
-      const id = INVENTORIES[0].id;
-      await inventoryService.deleteInventory(id);
-
-      expect(inventoryRepository.delete).toBeCalledTimes(1);
-      expect(inventoryRepository.delete).toBeCalledWith({ id });
-    });
+    expect(repository.delete).toHaveBeenCalledWith({ id: INVENTORY_ID });
   });
 });

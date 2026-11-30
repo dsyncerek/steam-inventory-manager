@@ -1,28 +1,26 @@
-import { HttpEvent, HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { AuthService } from '@core/auth/auth.service';
-import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { catchError, throwError } from 'rxjs';
+import { TokenStore } from './token.store';
 
-@Injectable()
-export class AuthInterceptor implements HttpInterceptor {
-  constructor(private readonly authService: AuthService) {}
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  const tokens = inject(TokenStore);
+  const router = inject(Router);
+  const token = tokens.token();
 
-  public intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
-    const token = this.authService.getToken();
-
-    const handler = token
-      ? next.handle(req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }))
-      : next.handle(req);
-
-    return handler.pipe(
-      catchError(response => {
-        if (response.status === 401) {
-          this.authService.logout();
-        }
-
-        return throwError(response);
-      }),
-    );
+  if (!token || !request.url.startsWith('/api/')) {
+    return next(request);
   }
-}
+
+  return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })).pipe(
+    catchError((error: unknown) => {
+      if (error instanceof HttpErrorResponse && error.status === 401 && tokens.token() === token) {
+        tokens.set(null);
+        void router.navigateByUrl('/');
+      }
+
+      return throwError(() => error);
+    }),
+  );
+};

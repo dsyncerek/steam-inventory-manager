@@ -1,0 +1,22 @@
+@if (store.loading() && !store.loaded()) {
+  <div class="center"><mat-progress-spinner mode="indeterminate" diameter="40" aria-label="Loading bots" /></div>
+} @else if (store.error()) {
+  <div class="panel empty" role="alert">
+    <p>{{ errorMessage(store.error()) }}</p>
+    <button matButton="outlined" type="button" (click)="store.load()">Try again</button>
+  </div>
+} @else {
+  @for (bot of store.bots(); track bot.steamId) {
+    <app-bot-card [bot]="bot" />
+  } @empty {
+    <div class="panel empty">
+      <mat-icon class="empty-icon">smart_toy</mat-icon>
+      <h2>No bots yet</h2>
+      <p class="muted">Add a bot with its SteamID64 to start tracking its inventories.</p>
+      <button matButton="filled" type="button" (click)="botForm.open()">
+        <mat-icon>add</mat-icon>
+        Add your first bot
+      </button>
+    </div>
+  }
+}

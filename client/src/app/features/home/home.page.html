@@ -1,0 +1,42 @@
+<section class="hero">
+  <h1>Steam Inventory Manager</h1>
+  <p class="lead muted">Manage your Steam bots and track the value of their inventories in one place.</p>
+
+  @if (error()) {
+    <p class="dialog-error" role="alert">Signing in failed. Please try again.</p>
+  }
+
+  <div class="actions">
+    @if (auth.isAuthenticated()) {
+      <a matButton="filled" routerLink="/bots">
+        <mat-icon>dashboard</mat-icon>
+        Go to dashboard
+      </a>
+    } @else {
+      <button type="button" class="steam-button" (click)="auth.loginWithSteam()">
+        <img
+          src="https://community.fastly.steamstatic.com/public/images/signinthroughsteam/sits_01.png"
+          alt="Sign in through Steam"
+          width="180"
+          height="35"
+        />
+      </button>
+      @if (auth.options().demo) {
+        <button matButton="tonal" type="button" (click)="tryDemo()" [disabled]="startingDemo()">
+          <mat-icon>play_arrow</mat-icon>
+          Try the demo
+        </button>
+      }
+    }
+  </div>
+</section>
+
+<section class="features" aria-label="Features">
+  @for (feature of features; track feature.title) {
+    <article class="panel feature">
+      <mat-icon class="feature-icon">{{ feature.icon }}</mat-icon>
+      <h2>{{ feature.title }}</h2>
+      <p class="muted">{{ feature.text }}</p>
+    </article>
+  }
+</section>

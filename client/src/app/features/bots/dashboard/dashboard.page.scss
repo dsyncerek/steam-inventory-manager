@@ -1,0 +1,100 @@
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-areas: 'content sidebar';
+  gap: 24px;
+  align-items: start;
+}
+
+.content {
+  grid-area: content;
+  min-width: 0;
+}
+
+.sidebar {
+  grid-area: sidebar;
+  position: sticky;
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+  color: var(--mat-sys-primary);
+}
+
+.label {
+  font: var(--mat-sys-label-small);
+}
+
+.steam-id {
+  font: var(--mat-sys-body-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 0;
+
+  dt {
+    font: var(--mat-sys-label-medium);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font: var(--mat-sys-title-large);
+  }
+}
+
+.worth {
+  color: var(--mat-sys-tertiary);
+}
+
+.games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+
+  img {
+    border-radius: 4px;
+  }
+}
+
+.game-chip {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--mat-sys-surface-container-high);
+  font: var(--mat-sys-label-small);
+}
+
+.add-bot {
+  width: 100%;
+}
+
+@media (max-width: 899px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'sidebar'
+      'content';
+  }
+
+  .sidebar {
+    position: static;
+  }
+}

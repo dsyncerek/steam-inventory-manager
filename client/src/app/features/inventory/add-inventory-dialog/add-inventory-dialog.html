@@ -1,0 +1,39 @@
+<h2 mat-dialog-title>Add inventory</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    @if (error(); as error) {
+      <p class="dialog-error" role="alert">{{ error }}</p>
+    }
+    <mat-chip-listbox aria-label="Popular games" class="presets">
+      @for (preset of presets; track preset.appId) {
+        <mat-chip-option
+          [selected]="form.controls.appId.value === preset.appId && form.controls.contextId.value === preset.contextId"
+          (selectionChange)="$event.selected && form.setValue({ appId: preset.appId, contextId: preset.contextId })"
+        >
+          {{ preset.label }}
+        </mat-chip-option>
+      }
+    </mat-chip-listbox>
+    <div class="grid">
+      <mat-form-field>
+        <mat-label>AppID</mat-label>
+        <input matInput type="number" formControlName="appId" min="1" />
+        <mat-hint>Look it up on <a href="https://steamdb.info" target="_blank" rel="noopener">SteamDB</a></mat-hint>
+        <mat-error>{{ controlError(form.controls.appId) }}</mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>ContextID</mat-label>
+        <input matInput type="number" formControlName="contextId" min="1" />
+        <mat-hint>Usually 2 (6 for Steam items)</mat-hint>
+        <mat-error>{{ controlError(form.controls.contextId) }}</mat-error>
+      </mat-form-field>
+    </div>
+  </mat-dialog-content>
+  @if (saving()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="saving()">Import from Steam</button>
+  </mat-dialog-actions>
+</form>

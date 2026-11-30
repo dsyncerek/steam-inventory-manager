@@ -1,18 +1,14 @@
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { config } from 'dotenv';
+import { AppModule } from './app.module';
+import { configureApp, setupSwagger } from './app.setup';
+import { Env } from './config/env';
 
-config();
-
-(async (): Promise<void> => {
-  const AppModule = (await import('./app.module')).AppModule;
+async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+  configureApp(app);
+  setupSwagger(app);
+  await app.listen(app.get(ConfigService<Env, true>).get('PORT', { infer: true }));
+}
 
-  app.setGlobalPrefix('api');
-
-  const swaggerOptions = new DocumentBuilder().setTitle('Steam Inventory Manager API').addBearerAuth().build();
-
-  SwaggerModule.setup('openapi', app, SwaggerModule.createDocument(app, swaggerOptions));
-
-  await app.listen(+process.env.PORT);
-})();
+void bootstrap();

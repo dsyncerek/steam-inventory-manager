@@ -1,0 +1,21 @@
+name: steam-inventory-manager
+
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: sim
+      POSTGRES_PASSWORD: sim
+      POSTGRES_DB: steam_inventory_manager
+    ports:
+      - '5434:5432'
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sim -d steam_inventory_manager']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  db-data:

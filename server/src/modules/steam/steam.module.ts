@@ -1,10 +1,8 @@
-import { HttpModule, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { SteamApiService } from './steam-api.service';
-import { SteamService } from './steam.service';
 
 @Module({
-  imports: [HttpModule],
-  providers: [SteamService, SteamApiService],
-  exports: [SteamService],
+  providers: [SteamApiService],
+  exports: [SteamApiService],
 })
 export class SteamModule {}

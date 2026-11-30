@@ -1,0 +1,55 @@
+<h2 mat-dialog-title>{{ bot ? 'Edit bot' : 'Add bot' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    @if (error(); as error) {
+      <p class="dialog-error" role="alert">{{ error }}</p>
+    }
+
+    <div class="grid">
+      <mat-form-field>
+        <mat-label>SteamID64</mat-label>
+        <input matInput formControlName="steamId" inputmode="numeric" placeholder="76561198000000000" />
+        @if (!bot) {
+          <mat-hint>Find it on <a href="https://steamid.io" target="_blank" rel="noopener">steamid.io</a></mat-hint>
+        }
+        <mat-error>{{ controlError(form.controls.steamId) }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Display name</mat-label>
+        <input matInput formControlName="name" />
+        <mat-error>{{ controlError(form.controls.name) }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Steam username</mat-label>
+        <input matInput formControlName="login" autocomplete="off" />
+        <mat-error>{{ controlError(form.controls.login) }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Trade URL</mat-label>
+        <input matInput formControlName="tradeLink" type="url" />
+        <mat-hint
+          >Find it in <a [href]="tradeLinkHelp" target="_blank" rel="noopener">trade offer settings</a></mat-hint
+        >
+        <mat-error>{{ controlError(form.controls.tradeLink) }}</mat-error>
+      </mat-form-field>
+    </div>
+
+    <div class="toggles">
+      <mat-slide-toggle formControlName="is2FA">Steam Guard (2FA)</mat-slide-toggle>
+      <mat-slide-toggle formControlName="isOnline">Online</mat-slide-toggle>
+    </div>
+  </mat-dialog-content>
+
+  @if (saving()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="saving()">{{ bot ? 'Save' : 'Add bot' }}</button>
+  </mat-dialog-actions>
+</form>

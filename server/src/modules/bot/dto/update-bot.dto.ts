@@ -1,18 +1,4 @@
-import { IsBoolean, IsString } from 'class-validator';
+import { OmitType, PartialType } from '@nestjs/swagger';
+import { CreateBotDto } from './create-bot.dto';
 
-export class UpdateBotDto {
-  @IsString()
-  name?: string;
-
-  @IsString()
-  login?: string;
-
-  @IsString()
-  tradeLink?: string;
-
-  @IsBoolean()
-  is2FA?: boolean;
-
-  @IsBoolean()
-  isOnline?: boolean;
-}
+export class UpdateBotDto extends PartialType(OmitType(CreateBotDto, ['steamId', 'ownerSteamId'] as const)) {}

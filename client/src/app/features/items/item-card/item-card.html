@@ -1,0 +1,20 @@
+<a
+  class="item"
+  [href]="marketUrl()"
+  target="_blank"
+  rel="noopener"
+  [matTooltip]="item().name"
+  [style.--rarity]="rarityColor()"
+>
+  <img [src]="iconUrl()" [alt]="item().name" width="96" height="96" [attr.loading]="eager() ? 'eager' : 'lazy'" />
+  <span class="price">
+    @if (item().price !== null) {
+      {{ item().price | currency: 'EUR' }}
+    } @else {
+      <span aria-label="Price unknown">—</span>
+    }
+  </span>
+  @if (quantity() > 1) {
+    <span class="quantity">×{{ quantity() }}</span>
+  }
+</a>

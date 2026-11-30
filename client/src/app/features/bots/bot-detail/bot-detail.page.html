@@ -1,0 +1,12 @@
+<a matButton routerLink="/bots" class="back">
+  <mat-icon>arrow_back</mat-icon>
+  All bots
+</a>
+
+@if (bot(); as bot) {
+  <app-bot-card [bot]="bot" [expanded]="true" />
+} @else if (error()) {
+  <div class="panel" role="alert">{{ error() }}</div>
+} @else {
+  <div class="center"><mat-progress-spinner mode="indeterminate" diameter="40" aria-label="Loading bot" /></div>
+}

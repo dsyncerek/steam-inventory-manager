@@ -1,17 +1,28 @@
 version: 2
 updates:
+  # Portfolio project: only security updates. Regular version bumps are disabled by the 0 limit;
+  # security PRs are not affected by open-pull-requests-limit.
   - package-ecosystem: npm
-    directory: '/'
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+    ignore:
+      # Angular 22 requires TypeScript >=6.0 <6.1 and typescript-eslint does not support TS 7 yet.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # Angular packages must be upgraded together with `ng update`.
+      - dependency-name: '@angular/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@angular-devkit/*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 99
-  - package-ecosystem: npm
-    directory: '/client'
-    schedule:
-      interval: monthly
-    open-pull-requests-limit: 99
-  - package-ecosystem: npm
-    directory: '/server'
-    schedule:
-      interval: monthly
-    open-pull-requests-limit: 99
+    open-pull-requests-limit: 0

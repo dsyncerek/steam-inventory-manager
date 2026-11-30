@@ -1,26 +1,56 @@
 import {
   ArgumentsHost,
+  BadRequestException,
   Catch,
   ConflictException,
+  ExceptionFilter,
   HttpException,
   InternalServerErrorException,
-  NotFoundException,
+  Logger,
 } from '@nestjs/common';
-import { BaseExceptionFilter } from '@nestjs/core';
+import type { Response } from 'express';
 import { QueryFailedError } from 'typeorm';
-import { EntityNotFoundError } from 'typeorm/error/EntityNotFoundError';
+
+const PG_UNIQUE_VIOLATION = '23505';
+const PG_FOREIGN_KEY_VIOLATION = '23503';
+const PG_INVALID_TEXT_REPRESENTATION = '22P02';
 
 @Catch()
-export class AllExceptionsFilter extends BaseExceptionFilter {
-  catch(exception: Error, host: ArgumentsHost): void {
-    if (exception instanceof EntityNotFoundError) {
-      super.catch(new NotFoundException(exception.message), host);
-    } else if (exception instanceof QueryFailedError) {
-      super.catch(new ConflictException(exception.message), host);
-    } else if (exception instanceof HttpException) {
-      super.catch(exception, host);
-    } else {
-      super.catch(new InternalServerErrorException(exception.message), host);
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(AllExceptionsFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const httpException = toHttpException(exception);
+    const status = httpException.getStatus();
+
+    if (status >= 500) {
+      this.logger.error(exception instanceof Error ? (exception.stack ?? exception.message) : String(exception));
+    }
+
+    const body = httpException.getResponse();
+    host
+      .switchToHttp()
+      .getResponse<Response>()
+      .status(status)
+      .json(typeof body === 'string' ? { statusCode: status, message: body } : body);
+  }
+}
+
+export function toHttpException(exception: unknown): HttpException {
+  if (exception instanceof HttpException) {
+    return exception;
+  }
+
+  if (exception instanceof QueryFailedError) {
+    switch ((exception.driverError as { code?: string }).code) {
+      case PG_UNIQUE_VIOLATION:
+        return new ConflictException('Resource already exists');
+      case PG_FOREIGN_KEY_VIOLATION:
+        return new BadRequestException('Referenced resource does not exist');
+      case PG_INVALID_TEXT_REPRESENTATION:
+        return new BadRequestException('Invalid identifier format');
     }
   }
+
+  return new InternalServerErrorException();
 }

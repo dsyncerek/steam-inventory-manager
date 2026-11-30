@@ -1,7 +1,6 @@
 import { ApiHideProperty } from '@nestjs/swagger';
-import { Exclude } from 'class-transformer';
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryColumn } from 'typeorm';
-import { RolesEnum } from '../../access-control/enums/roles.enum';
+import { Column, CreateDateColumn, Entity, OneToMany, PrimaryColumn, type Relation } from 'typeorm';
+import { RolesEnum } from '../../access-control/roles.enum';
 import { Bot } from '../../bot/entity/bot.entity';
 
 @Entity()
@@ -9,19 +8,13 @@ export class User {
   @PrimaryColumn()
   steamId: string;
 
-  @OneToMany(() => Bot, bot => bot.owner)
-  @ApiHideProperty()
-  bots: Bot[];
+  @Column({ type: 'enum', enum: RolesEnum, array: true, default: [RolesEnum.User] })
+  roles: RolesEnum[];
 
-  @Column('simple-array')
-  roles: RolesEnum[] = [];
-
-  @Exclude()
-  @ApiHideProperty()
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
-  constructor(partial: Partial<User> = {}) {
-    Object.assign(this, partial);
-  }
+  @OneToMany(() => Bot, bot => bot.owner)
+  @ApiHideProperty()
+  bots?: Relation<Bot>[];
 }

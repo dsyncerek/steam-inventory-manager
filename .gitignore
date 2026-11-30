@@ -1,2 +1,9 @@
-.idea/
 node_modules/
+dist/
+coverage/
+.angular/
+.env
+.idea/
+.vscode/
+.DS_Store
+*.log

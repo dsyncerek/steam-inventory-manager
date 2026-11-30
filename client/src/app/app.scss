@@ -1,0 +1,36 @@
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  gap: 4px;
+  padding-inline: max(16px, calc((100% - 1200px) / 2 + 16px));
+  background: var(--mat-sys-surface-container);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  font: var(--mat-sys-title-medium);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.menu-header {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px 12px;
+  font: var(--mat-sys-body-small);
+}
+
+@media (max-width: 599px) {
+  .brand-name,
+  .nav-link {
+    display: none;
+  }
+}

@@ -8,5 +8,6 @@ import { Bot } from './entity/bot.entity';
   imports: [TypeOrmModule.forFeature([Bot])],
   providers: [BotService],
   controllers: [BotController],
+  exports: [BotService],
 })
 export class BotModule {}

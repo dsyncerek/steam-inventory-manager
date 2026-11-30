@@ -1,45 +1,39 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { PermissionsAllowed } from '../access-control/decorators/permissions-allowed.decorator';
-import { PermissionsEnum } from '../access-control/enums/permissions.enum';
-import { CreateUserDto } from './dto/create-user.dto';
+import { Body, Controller, Delete, Get, HttpCode, Patch } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { SteamIdParam } from '../../common/steam-id.pipe';
+import { PermissionsEnum } from '../access-control/permissions.enum';
+import { Auth } from '../auth/auth.decorators';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entity/user.entity';
 import { UserService } from './user.service';
 
 @Controller('users')
 @ApiTags('Users')
-@ApiBearerAuth()
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Get()
-  @PermissionsAllowed(PermissionsEnum.UserGetAll)
+  @Auth(PermissionsEnum.UserGetAll)
   async getAllUsers(): Promise<User[]> {
-    return await this.userService.getAllUsers();
+    return await this.userService.findAll();
   }
 
   @Get(':steamId')
-  @PermissionsAllowed(PermissionsEnum.UserGetAny)
-  async getUser(@Param('steamId') steamId: string): Promise<User> {
-    return await this.userService.getUser(steamId);
-  }
-
-  @Post()
-  @PermissionsAllowed(PermissionsEnum.UserCreateAny)
-  async createUser(@Body() body: CreateUserDto): Promise<User> {
-    return await this.userService.createUser(body);
+  @Auth(PermissionsEnum.UserGetAny)
+  async getUser(@SteamIdParam() steamId: string): Promise<User> {
+    return await this.userService.findOne(steamId);
   }
 
   @Patch(':steamId')
-  @PermissionsAllowed(PermissionsEnum.UserUpdateAny)
-  async updateUser(@Param('steamId') steamId: string, @Body() body: UpdateUserDto): Promise<User> {
-    return await this.userService.updateUser(steamId, body);
+  @Auth(PermissionsEnum.UserUpdateAny)
+  async updateUser(@SteamIdParam() steamId: string, @Body() body: UpdateUserDto): Promise<User> {
+    return await this.userService.update(steamId, body);
   }
 
   @Delete(':steamId')
-  @PermissionsAllowed(PermissionsEnum.UserDeleteAny)
-  async deleteUser(@Param('steamId') steamId: string): Promise<void> {
-    await this.userService.deleteUser(steamId);
+  @HttpCode(204)
+  @Auth(PermissionsEnum.UserDeleteAny)
+  async deleteUser(@SteamIdParam() steamId: string): Promise<void> {
+    await this.userService.remove(steamId);
   }
 }

@@ -1,0 +1,47 @@
+<div class="toolbar">
+  <dl class="stats">
+    <div>
+      <dt class="muted">Items</dt>
+      <dd>{{ summary().count | number }}</dd>
+    </div>
+    <div>
+      <dt class="muted">Value</dt>
+      <dd>{{ summary().worth | currency: 'EUR' }}</dd>
+    </div>
+    <div>
+      <dt class="muted">Refreshed</dt>
+      <dd>{{ summary().refreshedAt | date: 'medium' }}</dd>
+    </div>
+  </dl>
+  <div class="actions">
+    <button matButton="outlined" type="button" (click)="refresh()" [disabled]="busy()">
+      <mat-icon>refresh</mat-icon>
+      Refresh
+    </button>
+    <button matButton type="button" class="danger" (click)="remove()" [disabled]="busy()">
+      <mat-icon>delete</mat-icon>
+      Delete
+    </button>
+  </div>
+</div>
+
+@if (busy()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (details(); as inventory) {
+  @if (inventory.items.length > 0) {
+    <ul class="items">
+      @for (entry of inventory.items; track entry.item.classId) {
+        <li><app-item-card [item]="entry.item" [quantity]="entry.quantity" [eager]="$index < 12" /></li>
+      }
+    </ul>
+  } @else {
+    <p class="muted empty">This inventory is empty.</p>
+  }
+} @else if (failed()) {
+  <p class="empty">
+    Items could not be loaded.
+    <button matButton type="button" (click)="load()">Retry</button>
+  </p>
+}

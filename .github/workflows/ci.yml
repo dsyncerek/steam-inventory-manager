@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: sim
+          POSTGRES_PASSWORD: sim
+          POSTGRES_DB: steam_inventory_manager
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U sim -d steam_inventory_manager"
+          --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      DATABASE_URL: postgres://sim:sim@localhost:5432/steam_inventory_manager
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:cov
+      - run: npm run build
+      - name: Migrations are in sync with entities
+        working-directory: server
+        run: |
+          npm run typeorm -- migration:run
+          npm run typeorm -- migration:generate --check src/migrations/Pending

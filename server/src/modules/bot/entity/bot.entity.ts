@@ -1,5 +1,5 @@
 import { ApiHideProperty } from '@nestjs/swagger';
-import { BeforeInsert, Column, Entity, ManyToOne, OneToMany, PrimaryColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, type Relation } from 'typeorm';
 import { Inventory } from '../../inventory/entity/inventory.entity';
 import { User } from '../../user/entity/user.entity';
 
@@ -23,22 +23,15 @@ export class Bot {
   @Column({ default: false })
   isOnline: boolean;
 
-  @OneToMany(() => Inventory, inv => inv.bot, { eager: true })
-  inventories: Inventory[];
-
   @Column()
   ownerSteamId: string;
 
   @ManyToOne(() => User, user => user.bots, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'ownerSteamId' })
   @ApiHideProperty()
-  owner: User;
+  owner?: Relation<User>;
 
-  constructor(partial: Partial<Bot> = {}) {
-    Object.assign(this, partial);
-  }
-
-  @BeforeInsert()
-  setOwner(): void {
-    this.owner = new User({ steamId: this.ownerSteamId });
-  }
+  @OneToMany(() => Inventory, inventory => inventory.bot)
+  @ApiHideProperty()
+  inventories?: Relation<Inventory>[];
 }

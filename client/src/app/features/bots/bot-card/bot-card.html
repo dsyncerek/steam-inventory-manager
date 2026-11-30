@@ -1,0 +1,60 @@
+<article class="panel bot" [class.busy]="busy()">
+  <header class="header">
+    <div class="identity">
+      <h2 class="name">
+        @if (expanded()) {
+          {{ bot().name || 'Unnamed bot' }}
+        } @else {
+          <a [routerLink]="['/bots', bot().steamId]">{{ bot().name || 'Unnamed bot' }}</a>
+        }
+        @if (bot().login) {
+          <span class="login muted">{{ bot().login }}</span>
+        }
+      </h2>
+      <div class="meta">
+        <span class="steam-id muted">{{ bot().steamId }}</span>
+        <span class="badge" [class.on]="bot().isOnline">
+          <mat-icon>{{ bot().isOnline ? 'wifi' : 'wifi_off' }}</mat-icon>
+          {{ bot().isOnline ? 'Online' : 'Offline' }}
+        </span>
+        <span class="badge" [class.on]="bot().is2FA">
+          <mat-icon>{{ bot().is2FA ? 'verified_user' : 'gpp_maybe' }}</mat-icon>
+          {{ bot().is2FA ? '2FA' : 'No 2FA' }}
+        </span>
+      </div>
+    </div>
+
+    <div class="value">
+      <span class="muted">Value</span>
+      <strong>{{ worth() | currency: 'EUR' }}</strong>
+    </div>
+
+    <nav class="actions" aria-label="Bot actions">
+      <a matButton="outlined" [href]="profileUrl()" target="_blank" rel="noopener">
+        <mat-icon>open_in_new</mat-icon>
+        Steam
+      </a>
+      @if (bot().tradeLink) {
+        <a matButton="outlined" [href]="bot().tradeLink" target="_blank" rel="noopener">
+          <mat-icon>swap_horiz</mat-icon>
+          Trade
+        </a>
+      }
+      <button matIconButton type="button" [matMenuTriggerFor]="menu" aria-label="More actions">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #menu="matMenu" xPosition="before">
+        <button mat-menu-item type="button" (click)="edit()">
+          <mat-icon>edit</mat-icon>
+          <span>Edit</span>
+        </button>
+        <button mat-menu-item type="button" class="danger" (click)="remove()">
+          <mat-icon>delete</mat-icon>
+          <span>Delete</span>
+        </button>
+      </mat-menu>
+    </nav>
+  </header>
+
+  <app-inventory-tabs [bot]="bot()" />
+</article>
