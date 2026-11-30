@@ -8,10 +8,6 @@ A web application for managing Steam bots (trading or storage accounts) and trac
 
 **Live demo:** [steam-inventory-manager.dsyncerek.dev](https://steam-inventory-manager.dsyncerek.dev) – click **Try the demo** to explore it without a Steam account (demo data is reset every hour). API docs: [/api/docs](https://steam-inventory-manager.dsyncerek.dev/api/docs).
 
-| Dashboard (dark)                              | Home (light)                       | Mobile                                                 |
-| --------------------------------------------- | ---------------------------------- | ------------------------------------------------------ |
-| ![Bot details](docs/screenshots/bot-dark.png) | ![Home](docs/screenshots/home.png) | ![Mobile dashboard](docs/screenshots/mobile-light.png) |
-
 ## Features
 
 - **Sign in through Steam** (OpenID 2.0) – no passwords stored by the app.
