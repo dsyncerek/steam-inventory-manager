@@ -9,7 +9,7 @@
   <img [src]="iconUrl()" [alt]="item().name" width="96" height="96" [attr.loading]="eager() ? 'eager' : 'lazy'" />
   <span class="price">
     @if (item().price !== null) {
-      {{ item().price | currency: 'EUR' }}
+      {{ item().price | currency: 'USD' }}
     } @else {
       <span aria-label="Price unknown">—</span>
     }

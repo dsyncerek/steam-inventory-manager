@@ -34,7 +34,7 @@ describe('bots dashboard', () => {
 
     expect(page()).toContain('Storage');
     expect(page()).toContain('Bots1');
-    expect(page()).toContain('€25.00');
+    expect(page()).toContain('$25.00');
     expect(page()).toContain('Counter-Strike 2');
 
     const items = harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('app-item-card a');

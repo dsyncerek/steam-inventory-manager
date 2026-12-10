@@ -34,3 +34,10 @@
     display: none;
   }
 }
+
+.footer {
+  padding: 16px;
+  text-align: center;
+  font: var(--mat-sys-body-small);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
