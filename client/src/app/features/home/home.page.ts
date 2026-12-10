@@ -4,6 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { Notifier } from '../../core/notifier';
+import { PriceAttribution } from '../../shared/price-attribution/price-attribution';
 
 const FEATURES = [
   {
@@ -16,12 +17,16 @@ const FEATURES = [
     title: 'Inventories from Steam',
     text: 'Import any public inventory by AppID and context, then refresh it.',
   },
-  { icon: 'euro', title: 'Live prices', text: 'CS2 items are priced from the market every few hours.' },
+  {
+    icon: 'attach_money',
+    title: 'Live prices',
+    text: 'CS2, Dota 2, TF2 and Rust items are priced in USD every few hours.',
+  },
 ];
 
 @Component({
   selector: 'app-home-page',
-  imports: [MatButtonModule, MatIcon, RouterLink],
+  imports: [MatButtonModule, MatIcon, RouterLink, PriceAttribution],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
