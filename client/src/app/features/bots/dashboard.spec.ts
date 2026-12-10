@@ -37,6 +37,10 @@ describe('bots dashboard', () => {
     expect(page()).toContain('$25.00');
     expect(page()).toContain('Counter-Strike 2');
 
+    const attribution = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.attribution a');
+    expect(attribution?.href).toBe('https://tastyrock.com/');
+    expect(attribution?.textContent).toBe('TastyRock');
+
     const items = harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('app-item-card a');
     expect(items).toHaveLength(2);
     expect(items[0].href).toBe('https://steamcommunity.com/market/listings/730/AK-47%20%7C%20Redline%20(Field-Tested)');
