@@ -34,8 +34,12 @@ describe('bots dashboard', () => {
 
     expect(page()).toContain('Storage');
     expect(page()).toContain('Bots1');
-    expect(page()).toContain('€25.00');
+    expect(page()).toContain('$25.00');
     expect(page()).toContain('Counter-Strike 2');
+
+    const attribution = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('app-price-attribution a');
+    expect(attribution?.href).toBe('https://tastyrock.com/');
+    expect(attribution?.textContent).toBe('TastyRock');
 
     const items = harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('app-item-card a');
     expect(items).toHaveLength(2);

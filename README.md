@@ -13,7 +13,7 @@ A web application for managing Steam bots (trading or storage accounts) and trac
 - **Sign in through Steam** (OpenID 2.0) – no passwords stored by the app.
 - **Bots** – keep SteamID64, display name, Steam username, trade URL, 2FA and online status of each bot.
 - **Inventories** – import any public Steam inventory by AppID and ContextID (CS2, Dota 2, TF2, Rust, Steam items, …) and refresh it on demand. Large inventories are fetched page by page.
-- **Prices** – CS2 items are priced in EUR from the [market.csgo.com](https://market.csgo.com) price list, refreshed every 6 hours. Items without a known price show “—”.
+- **Prices** – CS2, Dota 2, TF2 and Rust items are priced in USD (Steam Community Market prices) from the free [TastyRock price API](https://tastyrock.com/projects/marketplace/api), refreshed every 6 hours. Items without a known price show “—”.
 - **Summary** – number of bots, inventories, items and the total value of everything.
 - **Roles** – `USER` manages only their own bots, `ITEMS_MANAGER` can edit item prices, `ADMIN` can manage everything, including users.
 - **Demo mode** – a seeded demo account behind a “Try the demo” button.
@@ -29,7 +29,7 @@ flowchart LR
     end
     API -- "OpenID 2.0" --> SteamOpenID["Steam OpenID"]
     API -- "inventory API" --> SteamCommunity["steamcommunity.com"]
-    API -- "price list (every 6 h)" --> Market["market.csgo.com"]
+    API -- "price lists (every 6 h)" --> Prices["TastyRock price API"]
 ```
 
 The NestJS server serves both the REST API (under `/api`) and the compiled Angular app, so the whole application is deployed as a single service with one database.
@@ -168,7 +168,7 @@ erDiagram
         int appId
         varchar icon
         varchar color "rarity color"
-        float price "EUR, nullable"
+        float price "USD, nullable"
     }
 ```
 
@@ -207,7 +207,7 @@ Interactive documentation (OpenAPI/Swagger) is available at `/api/docs`. All end
 
 **Inventory import.** The Steam community inventory endpoint is read in pages of 2000 items (`start_assetid`/`more_items`). Assets are grouped by class ID, and items and inventory rows are saved in a single transaction. A refresh fetches from Steam first and only then replaces the items, so a Steam failure never leaves an inventory empty.
 
-**Prices.** On startup and every 6 hours the server downloads the market.csgo.com price list (EUR), keeps it in memory for newly imported items and updates the prices of stored CS2 items that changed. Items of other games have no price source and show “—”. Prices can also be set manually by an items manager, but CS2 prices are overwritten by the next sync.
+**Prices.** On startup and every 6 hours the server downloads the [TastyRock](https://tastyrock.com/projects/marketplace/api) price list (USD, `GET /api/public/prices/{appId}`) of each priced game – CS2, Dota 2, TF2 and Rust – one after another, keeps them in memory for newly imported items and updates the prices of stored items that changed. If one game's download fails, its previous prices are kept and the other games still update. Items of other games (e.g. Steam items) have no price source and show “—”. Prices can also be set manually by an items manager, but prices of the priced games are overwritten by the next sync. The app shows a “Data by TastyRock” link, as the API asks.
 
 **Demo mode.** With `DEMO_MODE=true` a demo user with three bots and sample CS2 inventories is (re)created on startup and every hour. The demo bots have made-up SteamIDs, so refreshing their inventories returns “not found” from Steam. Adding a bot with a real public SteamID works as usual.
 

@@ -45,6 +45,10 @@ describe('app shell', () => {
 
     expect(text(harness.fixture)).toContain('Signing in failed');
     expect(text(harness.fixture)).not.toContain('Try the demo');
+    expect(text(harness.fixture)).toContain('Prices in USD · Data by TastyRock');
+    expect(
+      (harness.fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('app-price-attribution a')?.href,
+    ).toBe('https://tastyrock.com/');
   });
 
   it('shows a dashboard link for signed-in users', async () => {
